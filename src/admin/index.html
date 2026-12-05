@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>插件管理 · Loon</title>
+  <link rel="stylesheet" href="/admin/style.css">
+  <script src="/admin/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand">Loon</span>
+      <div class="topbar-actions">
+        <span class="origin">{{.Origin}}</span>
+        <form action="/admin/logout" method="post">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button class="logout" type="submit">退出登录</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <main class="workspace">
+    <h1>插件管理</h1>
+    {{if .Published}}<p class="notice success" role="status">已发布 <strong>{{.Published}}</strong>，可在列表复制下载链接。</p>{{end}}
+    <div class="columns">
+      <section class="panel library" aria-labelledby="library-title">
+        <header class="panel-heading">
+          <h2 id="library-title">已发布插件</h2>
+          <span class="count">{{len .Plugins}} 个</span>
+        </header>
+        {{if .Plugins}}
+        <ul class="plugin-list">
+          {{range .Plugins}}
+          <li class="plugin">
+            <div class="plugin-meta">
+              <strong>{{.Name}}</strong>
+              <time datetime="{{.Timestamp}}">{{.Modified}}</time>
+            </div>
+            <div class="copy-row">
+              <input aria-label="{{.Name}} 的下载链接" type="text" readonly value="{{.URL}}" spellcheck="false">
+              <button type="button" class="copy" data-copy aria-label="复制 {{.Name}} 的下载链接">复制链接</button>
+            </div>
+          </li>
+          {{end}}
+        </ul>
+        <p id="copy-status" class="sr-only" aria-live="polite"></p>
+        {{else}}
+        <p class="empty">还没有可下载的插件。发布后，下载链接会显示在这里。</p>
+        {{end}}
+      </section>
+
+      <section class="panel publish" aria-labelledby="publish-title" data-publish data-current-mode="{{.Mode}}">
+        <header class="panel-heading">
+          <h2 id="publish-title">发布插件</h2>
+        </header>
+        <div class="publish-body">
+          {{if .Error}}<p class="notice error" role="alert">{{.Error}}</p>{{end}}
+          <div class="mode-tabs" data-tabs hidden role="tablist" aria-label="提交方式">
+            <button type="button" id="tab-text" role="tab" aria-controls="panel-text" data-mode="text">插件文本</button>
+            <button type="button" id="tab-folder" role="tab" aria-controls="panel-folder" data-mode="folder">文件夹</button>
+          </div>
+          <form id="panel-text" data-mode-panel="text" action="/admin/publish" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <input type="hidden" name="mode" value="text">
+            <label class="field">发布文件名
+              <input type="text" name="name" autocomplete="off" required maxlength="124" placeholder="例如 adblock.lpx" value="{{if eq .Mode "text"}}{{.Name}}{{end}}">
+            </label>
+            <label class="field">插件文本
+              <textarea name="text" required rows="8" maxlength="1048576" spellcheck="false" placeholder="粘贴插件内容">{{if eq .Mode "text"}}{{.Text}}{{end}}</textarea>
+            </label>
+            {{template "publish-actions" .}}
+          </form>
+          <form id="panel-folder" data-mode-panel="folder" action="/admin/publish" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <input type="hidden" name="mode" value="folder">
+            <label class="field">发布文件名
+              <input type="text" name="name" autocomplete="off" required maxlength="124" placeholder="例如 adblock.lpx" value="{{if eq .Mode "folder"}}{{.Name}}{{end}}">
+            </label>
+            <label class="field">插件文件夹
+              <span id="folder-help" class="hint">根目录需要一个插件入口，例如 <code>plugin.lpx</code>。其他文件按原路径一并打包。</span>
+              <input type="file" name="files" aria-describedby="folder-help folder-status" webkitdirectory multiple required>
+            </label>
+            <p class="hint folder-status" id="folder-status" aria-live="polite"></p>
+            {{template "publish-actions" .}}
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
+
+{{define "publish-actions"}}
+<label class="checkbox"><input type="checkbox" name="replace" value="yes" {{if .Replace}}checked{{end}}>替换同名插件，保留原下载链接</label>
+<button type="submit" class="primary">打包并发布</button>
+{{end}}

@@ -1,0 +1,97 @@
+name: Release
+
+'on':
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: darwin
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.23.x'
+          cache-dependency-path: src/go.sum
+
+      - name: Install Zig
+        if: matrix.platform == 'linux'
+        run: |
+          zig_build=zig-x86_64-linux-0.15.2
+          archive="$RUNNER_TEMP/$zig_build.tar.xz"
+          curl -fsSL --retry 3 "https://ziglang.org/download/0.15.2/$zig_build.tar.xz" -o "$archive"
+          printf '%s  %s\n' '02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239' "$archive" | sha256sum -c -
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          printf '%s\n' "$RUNNER_TEMP/$zig_build" >> "$GITHUB_PATH"
+
+      - name: Build binaries
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin-server-${{ matrix.platform }}
+          path: build/loon-plugin-server_${{ matrix.platform }}_*
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-24.04
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: plugin-server-*
+          merge-multiple: true
+          path: dist
+
+      - name: Upload and publish
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=(
+            dist/loon-plugin-server_linux_amd64
+            dist/loon-plugin-server_linux_arm64
+            dist/loon-plugin-server_darwin_amd64
+            dist/loon-plugin-server_darwin_arm64
+          )
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              printf 'Missing release asset: %s\n' "$asset" >&2
+              exit 1
+            fi
+          done
+
+          tag="$GITHUB_REF_NAME"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [[ "$draft" == false ]]; then
+            printf 'Release %s is already published.\n' "$tag"
+            exit 0
+          fi
+          if [[ "$draft" != true ]]; then
+            gh release create "$tag" --verify-tag --generate-notes --draft
+          fi
+          gh release upload "$tag" --clobber "${assets[@]}"
+          gh release edit "$tag" --draft=false

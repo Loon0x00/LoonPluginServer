@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理员登录 · Loon</title>
+  <link rel="stylesheet" href="/admin/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand">Loon</span>
+      <span class="origin">{{.Origin}}</span>
+    </div>
+  </header>
+  <main class="workspace auth-workspace">
+    <section class="panel" aria-labelledby="auth-title">
+      <header class="panel-heading">
+        <h1 id="auth-title">管理员登录</h1>
+      </header>
+      <div class="publish-body">
+        {{if .Error}}<p class="notice error" role="alert">{{.Error}}</p>{{end}}
+        <form method="post" action="/admin/login">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <label class="field">管理员账号
+            <input type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required maxlength="32" minlength="3" value="{{.Username}}">
+          </label>
+          <label class="field">密码
+            <input type="password" name="password" autocomplete="current-password" required minlength="{{.MinPassword}}" maxlength="256">
+          </label>
+          <button type="submit" class="primary">登录</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
