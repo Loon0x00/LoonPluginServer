@@ -10,7 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -26,6 +26,9 @@ import (
 
 var appIDPattern = regexp.MustCompile(`^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$`)
 
+// buildVersion 由构建脚本写入版本标签，直接编译源码时显示 dev。
+var buildVersion = "dev"
+
 type secretFile struct {
 	Version    int    `json:"v"`
 	PrivateKey string `json:"hpkePrivateKey"`
@@ -35,7 +38,8 @@ type secretFile struct {
 // main 启动密钥初始化命令或插件下载服务。
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		log.Fatal(err)
+		slog.Error("LoonPluginServer failed", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -123,9 +127,30 @@ func loadSecrets(path string) (secretFile, error) {
 	return result, nil
 }
 
+// parseLogLevel 将管理员指定的日志等级名称 name 转换为 Go 标准库的最低输出等级。
+func parseLogLevel(name string) (slog.Level, error) {
+	switch strings.ToLower(name) {
+	case "debug":
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
+	case "warn":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	default:
+		return 0, fmt.Errorf("invalid log level %q, expected debug, info, warn or error", name)
+	}
+}
+
 // serve 校验第三方部署的地址和私有路径，并启动受保护的 HTTP 服务。
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	defaultLogLevel := os.Getenv("LOON_PLUGIN_SERVER_LOG_LEVEL")
+	if defaultLogLevel == "" {
+		defaultLogLevel = "info"
+	}
+	logLevelName := flags.String("log-level", defaultLogLevel, "minimum log level: debug, info, warn or error (can also set LOON_PLUGIN_SERVER_LOG_LEVEL)")
 	listen := flags.String("listen", "127.0.0.1:8080", "listen address")
 	origin := flags.String("origin", "", "public HTTPS origin, such as https://plugins.example.com")
 	directory := flags.String("plugins", "", "private directory containing .lpx files")
@@ -140,6 +165,12 @@ func serve(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+	logLevel, err := parseLogLevel(*logLevelName)
+	if err != nil {
+		return err
+	}
+	previousLogLevel := slog.SetLogLoggerLevel(logLevel)
+	defer slog.SetLogLoggerLevel(previousLogLevel)
 	if flags.NArg() != 0 || *directory == "" || *database == "" || *secretPath == "" || (*tlsCert == "") != (*tlsKey == "") {
 		return errors.New("serve requires -origin, -plugins, -db and -keys; direct TLS requires both TLS flags")
 	}
@@ -147,7 +178,6 @@ func serve(args []string) error {
 		return errors.New("choose one admin mode: a password file, web admin, or direct local HTTP testing")
 	}
 	var publicOrigin string
-	var err error
 	if *localTest {
 		publicOrigin, err = parseLocalOrigin(*origin, *listen)
 	} else {
@@ -213,8 +243,10 @@ func serve(args []string) error {
 		handler.admin = newWebAdmin(handler, *localTest)
 		adminURL = publicOrigin + "/admin/"
 	}
-	server := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout: 15 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32 << 10}
+	server := &http.Server{Addr: *listen, Handler: handler,
+		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
+		WriteTimeout: 2 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32 << 10}
 	return runHTTPServer(server, store, *tlsCert, *tlsKey, adminURL)
 }
 
@@ -308,7 +340,7 @@ func runHTTPServer(server *http.Server, store *authStore, cert, key, adminURL st
 				return
 			case <-ticker.C:
 				if err := store.cleanup(ctx); err != nil && ctx.Err() == nil {
-					log.Printf("clean expired challenges: %v", err)
+					slog.Warn("clean expired challenges", "error", err)
 				}
 			}
 		}
@@ -316,7 +348,7 @@ func runHTTPServer(server *http.Server, store *authStore, cert, key, adminURL st
 	defer func() { stop(); <-maintenanceDone }()
 	serveErr := make(chan error, 1)
 	go func() {
-		log.Printf("LoonPluginServer listening on %s (App Attest: %s)", listener.Addr(), appAttestEnvironment)
+		slog.Info("LoonPluginServer listening", "address", listener.Addr().String(), "app_attest", appAttestEnvironment)
 		if adminURL != "" {
 			fmt.Printf("部署成功\n管理后台：%s\n", adminURL)
 		}

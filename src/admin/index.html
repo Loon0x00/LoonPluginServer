@@ -3,23 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>插件管理 · Loon</title>
+  <title>插件管理 · LoonPluginServer {{.Version}}</title>
   <link rel="stylesheet" href="/admin/style.css">
   <script src="/admin/app.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <span class="brand">Loon</span>
-      <div class="topbar-actions">
-        <span class="origin">{{.Origin}}</span>
-        <form action="/admin/logout" method="post">
-          <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <button class="logout" type="submit">退出登录</button>
-        </form>
-      </div>
-    </div>
-  </header>
+  {{template "admin-topbar" .}}
   <main class="workspace">
     <h1>插件管理</h1>
     {{if .Published}}<p class="notice success" role="status">已发布 <strong>{{.Published}}</strong>，可在列表复制下载链接。</p>{{end}}
@@ -77,11 +66,25 @@
             <label class="field">发布文件名
               <input type="text" name="name" autocomplete="off" required maxlength="124" placeholder="例如 adblock.lpx" value="{{if eq .Mode "folder"}}{{.Name}}{{end}}">
             </label>
-            <label class="field">插件文件夹
+            <div class="field">
+              <span id="folder-label">插件文件夹</span>
               <span id="folder-help" class="hint">根目录需要一个插件入口，例如 <code>plugin.lpx</code>。其他文件按原路径一并打包。</span>
-              <input type="file" name="files" aria-describedby="folder-help folder-status" webkitdirectory multiple required>
-            </label>
+              <button type="button" class="folder-drop" id="folder-drop" aria-describedby="folder-help folder-status" hidden>
+                选择文件夹
+                <span class="hint">或把一个文件夹拖到这里</span>
+              </button>
+              <input type="file" name="files" aria-labelledby="folder-label" aria-describedby="folder-help folder-status" webkitdirectory multiple required>
+            </div>
             <p class="hint folder-status" id="folder-status" aria-live="polite"></p>
+            <figure class="folder-preview">
+              <figcaption id="folder-preview-title">文件夹示例</figcaption>
+              <pre tabindex="0" aria-labelledby="folder-preview-title"><code id="folder-preview-tree">my-plugin/
+├── plugin.lpx
+├── scripts/
+│   └── main.js
+└── jq/
+    └── filter.jq</code></pre>
+            </figure>
             {{template "publish-actions" .}}
           </form>
         </div>
@@ -90,6 +93,29 @@
   </main>
 </body>
 </html>
+
+{{define "admin-brand"}}
+<span class="brand">LoonPluginServer <span class="version">{{.Version}}</span></span>
+{{end}}
+
+{{define "admin-topbar"}}
+<header class="topbar">
+  <div class="topbar-inner">
+    {{template "admin-brand" .}}
+    <div class="topbar-actions">
+      <nav class="admin-nav" aria-label="后台导航">
+        <a href="/admin/">插件管理</a>
+        <a href="/admin/stats">统计</a>
+      </nav>
+      <span class="origin">{{.Origin}}</span>
+      <form action="/admin/logout" method="post">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="logout" type="submit">退出登录</button>
+      </form>
+    </div>
+  </div>
+</header>
+{{end}}
 
 {{define "publish-actions"}}
 <label class="checkbox"><input type="checkbox" name="replace" value="yes" {{if .Replace}}checked{{end}}>替换同名插件，保留原下载链接</label>

@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>管理员登录 · Loon</title>
+  <title>管理员登录 · LoonPluginServer {{.Version}}</title>
   <link rel="stylesheet" href="/admin/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <span class="brand">Loon</span>
+      {{template "admin-brand" .}}
       <span class="origin">{{.Origin}}</span>
     </div>
   </header>

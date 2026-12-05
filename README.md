@@ -17,6 +17,34 @@ curl -fsSLo loon-plugin-server-install.sh https://raw.githubusercontent.com/Loon
 
 打开显示的后台地址发布插件，复制下载链接后直接在 Loon 中添加。
 
+## 前端 API
+
+`GET /v1/plugins` 返回已发布插件列表。接口公开，支持跨域请求，成功时返回 HTTP 200 和 JSON。列表为空时返回 `{"plugins":[]}`。
+
+```sh
+curl -fsS https://plugins.example.com/v1/plugins
+```
+
+```json
+{
+  "plugins": [
+    {
+      "id": "adblock.lpx",
+      "name": "广告过滤",
+      "description": "过滤常见广告请求",
+      "author": "Loon",
+      "updatedAt": "2026-12-05T13:30:00Z",
+      "downloadUrl": "https://plugins.example.com/adblock.lpx",
+      "importUrl": "loon://import?plugin=https%3A%2F%2Fplugins.example.com%2Fadblock.lpx"
+    }
+  ]
+}
+```
+
+- `id` 是发布文件名，`updatedAt` 是文件的 UTC 更新时间。同名替换会沿用原文件名和链接。
+- `name`、`description`、`author` 分别来自入口文件的 `#!name`、`#!desc`、`#!author`。文件夹包读取包内根目录的 `plugin.lpx`。名称留空时使用发布文件名，简介和作者留空时返回空字符串。
+- `downloadUrl` 可供用户复制。前端可以直接把 `importUrl` 用作「在 Loon 中添加」按钮的 `href`，由 Loon 完成下载授权。
+
 ## 从源码编译
 
 ```sh

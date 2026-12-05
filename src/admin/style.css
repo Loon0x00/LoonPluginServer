@@ -16,8 +16,11 @@ body { margin: 0; }
 .topbar-inner, .workspace { max-width: 76rem; margin: 0 auto; padding-inline: 1.75rem; }
 .topbar-inner { min-height: 3.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand { font-size: 1.2rem; font-weight: 750; letter-spacing: 0.01em; }
+.version { color: #dedbee; font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .origin { color: #dedbee; font-size: .875rem; overflow-wrap: anywhere; text-align: right; }
 .topbar-actions { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+.admin-nav { display: flex; gap: .75rem; }
+.admin-nav a { color: #fff; font-size: .875rem; white-space: nowrap; }
 .topbar-actions .logout { background: transparent; border-color: #706c8e; color: #fff; }
 .topbar-actions .logout:hover { background: #403c62; }
 .workspace { padding-block: 2.3rem 3.5rem; }
@@ -53,7 +56,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .primary { color: white; background: var(--accent); border-color: var(--accent); padding: .62rem .9rem; }
 .primary:hover { background: #33277f; }
 .hint { color: var(--muted); font-size: .875rem; font-weight: 400; }
+.folder-drop { display: grid; place-items: center; gap: .25rem; width: 100%; min-height: 4.5rem; padding: .65rem; border: 1px dashed #b6addd; background: #f7f7fc; white-space: normal; }
+.folder-drop:hover, .folder-drop.dragging { border-color: var(--accent); background: var(--accent-light); }
 .folder-status:not(:empty) { margin-block: -.4rem .8rem; }
+.folder-status[data-error] { color: #811928; }
+.folder-preview { margin: 0 0 .95rem; padding: .65rem .8rem; border: 1px solid var(--hairline); border-radius: .5rem; background: #f7f7fc; }
+.folder-preview figcaption { color: var(--muted); font-size: .875rem; font-weight: 600; }
+.folder-preview pre { max-height: 13rem; margin: .35rem 0 0; overflow: auto; font: .875rem/1.55 ui-monospace, "PingFang SC", monospace; }
+.folder-preview pre:focus-visible { outline: 2px solid #6455cb; outline-offset: 2px; }
 .checkbox { display: flex; align-items: center; gap: .5rem; font-size: .875rem; margin: .7rem 0 1rem; color: var(--muted); }
 .checkbox input { accent-color: var(--accent); margin: 0; width: 1rem; height: 1rem; flex: none; }
 form + form { margin-top: 1.6rem; }
@@ -63,8 +73,27 @@ form + form { margin-top: 1.6rem; }
 .error { color: #811928; background: #fff0f1; border: 1px solid #f2c4cb; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+.stats-periods { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.stats-periods a { padding: .4rem .75rem; border: 1px solid var(--hairline); border-radius: .45rem; background: #fff; color: var(--accent); font-size: .875rem; text-decoration: none; }
+.stats-periods a:hover, .stats-periods a[aria-current="page"] { background: var(--accent-light); border-color: #b6addd; }
+.stats-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; margin: 0 0 1rem; }
+.stats-summary div { padding: .8rem 1rem; }
+.stats-summary dt { color: var(--muted); font-size: .875rem; }
+.stats-summary dd { margin: .2rem 0 0; font-size: 1.65rem; font-weight: 680; }
+.stats-table { overflow-x: auto; }
+.stats-table table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.stats-table th, .stats-table td { padding: .55rem .8rem; text-align: right; }
+.stats-table thead { border-bottom: 1px solid var(--hairline); }
+.stats-table tbody tr + tr { border-top: 1px solid var(--hairline); }
+.stats-table th:first-child { text-align: left; }
+.stats-table tbody th { font-weight: 500; white-space: nowrap; }
+.stats-summary dd, .stats-table td { font-variant-numeric: tabular-nums; }
+.stats-note { margin-top: .75rem; }
+
 @media (max-width: 48rem) {
   .topbar-inner, .workspace { padding-inline: 1rem; }
+  .topbar-inner { flex-wrap: wrap; gap: .55rem; padding-block: .55rem; }
+  .topbar-actions { flex-wrap: wrap; gap: .55rem; }
   .workspace { padding-top: 1.5rem; }
   .columns { grid-template-columns: 1fr; }
 }

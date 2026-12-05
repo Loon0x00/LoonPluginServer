@@ -3,7 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -34,6 +34,7 @@ type localWebAdmin struct {
 
 type adminAuthPage struct {
 	Origin      string
+	Version     string
 	Username    string
 	CSRF        string
 	Error       string
@@ -72,7 +73,7 @@ func (a *adminPanel) serveWebAdmin(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/admin/login":
 		a.enterAdmin(w, r)
-	case "/admin/", "/admin/app.js", "/admin/logout", "/admin/publish":
+	case "/admin/", "/admin/stats", "/admin/app.js", "/admin/logout", "/admin/publish":
 		token := cookieValue(r, adminSessionCookie)
 		if a.web.sessionValid(token, time.Now()) {
 			csrf := sessionCSRF(token)
@@ -160,6 +161,7 @@ func (a *adminPanel) enterAdmin(w http.ResponseWriter, r *http.Request) {
 
 // showAuthForm 使用当前浏览器独立的防伪 Cookie 生成登录页面。
 func (a *adminPanel) showAuthForm(w http.ResponseWriter, r *http.Request, status int, page adminAuthPage) {
+	page.Version = buildVersion
 	page.MinPassword = minAdminPasswordChars
 	page.CSRF = cookieValue(r, adminFormCookie)
 	if _, err := decodeFixed(wireEncoding, page.CSRF, 32); err != nil {
@@ -174,7 +176,7 @@ func (a *adminPanel) showAuthForm(w http.ResponseWriter, r *http.Request, status
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := adminTemplate.ExecuteTemplate(w, "auth.html", page); err != nil {
-		log.Printf("render admin authentication: %v", err)
+		slog.Error("render admin authentication", "error", err)
 	}
 }
 
@@ -284,6 +286,6 @@ func sessionCSRF(token string) string {
 
 // adminUnavailable 将后台内部错误写入部署日志，页面只显示通用提示。
 func adminUnavailable(w http.ResponseWriter, err error) {
-	log.Printf("admin: %v", err)
+	slog.Error("admin", "error", err)
 	http.Error(w, "后台暂不可用", http.StatusServiceUnavailable)
 }

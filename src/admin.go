@@ -5,18 +5,17 @@ import (
 	"embed"
 	"errors"
 	"html/template"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 )
 
-//go:embed admin/index.html admin/auth.html admin/style.css admin/app.js
+//go:embed admin/index.html admin/auth.html admin/stats.html admin/style.css admin/app.js
 var adminAssets embed.FS
 
-var adminTemplate = template.Must(template.ParseFS(adminAssets, "admin/index.html", "admin/auth.html"))
+var adminTemplate = template.Must(template.ParseFS(adminAssets, "admin/index.html", "admin/auth.html", "admin/stats.html"))
 
 type adminPanel struct {
 	server     *pluginServer
@@ -34,6 +33,7 @@ type adminPlugin struct {
 type adminPage struct {
 	CSRF      string
 	Origin    string
+	Version   string
 	Published string
 	Error     string
 	Mode      string
@@ -41,6 +41,17 @@ type adminPage struct {
 	Text      string
 	Replace   bool
 	Plugins   []adminPlugin
+}
+
+// adminStatisticsPage 保存统计页面的后台导航、分组和汇总数据。
+type adminStatisticsPage struct {
+	CSRF         string
+	Origin       string
+	Version      string
+	Period       string
+	CurrentLabel string
+	Report       statisticsReport
+	Error        string
 }
 
 // ServeHTTP 为后台应用安全响应头，并交给统一的网页登录和会话校验。
@@ -68,6 +79,10 @@ func (a *adminPanel) serveAdminContent(w http.ResponseWriter, r *http.Request, c
 		if adminMethod(w, r, http.MethodGet) {
 			a.render(w, http.StatusOK, adminPage{CSRF: csrf, Published: r.URL.Query().Get("published")})
 		}
+	case "/admin/stats":
+		if adminMethod(w, r, http.MethodGet) {
+			a.renderStatistics(w, r, csrf)
+		}
 	case "/admin/style.css":
 		if adminMethod(w, r, http.MethodGet) {
 			serveAdminAsset(w, "admin/style.css", "text/css; charset=utf-8")
@@ -82,6 +97,26 @@ func (a *adminPanel) serveAdminContent(w http.ResponseWriter, r *http.Request, c
 		}
 	default:
 		http.NotFound(w, r)
+	}
+}
+
+// renderStatistics 使用已授权的后台会话展示请求指定的统计周期。
+// w 写出统计页，r 携带统计周期和上下文，csrf 用于后台退出表单。
+func (a *adminPanel) renderStatistics(w http.ResponseWriter, r *http.Request, csrf string) {
+	period := selectStatisticsPeriod(r.URL.Query().Get("period"))
+	page := adminStatisticsPage{CSRF: csrf, Origin: a.server.origin, Version: buildVersion,
+		Period: period.name, CurrentLabel: period.currentLabel}
+	status := http.StatusOK
+	report, err := a.server.store.statistics(r.Context(), period, time.Now())
+	if err != nil {
+		slog.Error("read plugin statistics", "error", err)
+		page.Error, status = "暂时无法读取统计数据，请稍后重试。", http.StatusInternalServerError
+	}
+	page.Report = report
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if err := adminTemplate.ExecuteTemplate(w, "stats.html", page); err != nil {
+		slog.Error("render admin statistics", "error", err)
 	}
 }
 
@@ -166,7 +201,7 @@ func (a *adminPanel) publish(w http.ResponseWriter, r *http.Request, csrf string
 			if errors.As(err, &invalid) {
 				page.Error, status = string(invalid), http.StatusBadRequest
 			} else {
-				log.Printf("publish plugin: %v", err)
+				slog.Error("publish plugin", "error", err)
 				page.Error = "发布失败，请稍后重试。"
 			}
 		}
@@ -178,35 +213,29 @@ func (a *adminPanel) publish(w http.ResponseWriter, r *http.Request, csrf string
 
 // render 展示与实际下载路由一致的已发布文件及本次表单的处理状态。
 func (a *adminPanel) render(w http.ResponseWriter, status int, page adminPage) {
-	entries, err := os.ReadDir(a.server.pluginDir)
+	entries, err := a.server.listPublishedPlugins()
 	if err != nil {
-		log.Printf("list plugins: %v", err)
+		slog.Error("list plugins", "error", err)
 		page.Error, status = "无法读取已发布插件。", http.StatusInternalServerError
 	}
 	page.Origin = a.server.origin
+	page.Version = buildVersion
 	if page.Mode != "folder" {
 		page.Mode = "text"
 	}
 	published := page.Published
 	page.Published = ""
 	for _, entry := range entries {
-		name := entry.Name()
-		info, err := entry.Info()
-		if err != nil || !info.Mode().IsRegular() || !pluginPathPattern.MatchString("/"+name) ||
-			info.Size() == 0 || info.Size() > maxPluginBytes {
-			continue
-		}
-		modified := info.ModTime().UTC()
-		page.Plugins = append(page.Plugins, adminPlugin{Name: name, URL: page.Origin + "/" + name,
-			Modified: modified.Format("2006-01-02 15:04 UTC"), Timestamp: modified.Format(time.RFC3339)})
-		if published == name {
-			page.Published = name
+		page.Plugins = append(page.Plugins, adminPlugin{Name: entry.filename, URL: entry.downloadURL,
+			Modified: entry.modified.Format("2006-01-02 15:04 UTC"), Timestamp: entry.modified.Format(time.RFC3339)})
+		if published == entry.filename {
+			page.Published = entry.filename
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := adminTemplate.ExecuteTemplate(w, "index.html", page); err != nil {
-		log.Printf("render admin: %v", err)
+		slog.Error("render admin", "error", err)
 	}
 }
 

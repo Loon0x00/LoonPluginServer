@@ -57,6 +57,7 @@ func openStore(path string) (*authStore, error) {
 			active INTEGER NOT NULL CHECK (active IN (0, 1)),
 			registered_at INTEGER NOT NULL
 		);
+		CREATE INDEX IF NOT EXISTS app_attest_keys_registered_at ON app_attest_keys(registered_at);
 		CREATE TABLE IF NOT EXISTS used_challenges (
 			challenge_id TEXT PRIMARY KEY NOT NULL,
 			expires_at INTEGER NOT NULL
@@ -67,6 +68,10 @@ func openStore(path string) (*authStore, error) {
 			username TEXT NOT NULL,
 			password_salt BLOB NOT NULL CHECK (length(password_salt) = 16),
 			password_hash BLOB NOT NULL CHECK (length(password_hash) = 32)
+		);
+		CREATE TABLE IF NOT EXISTS daily_downloads (
+			day_start INTEGER PRIMARY KEY,
+			download_count INTEGER NOT NULL CHECK (download_count > 0)
 		);
 	`); err != nil {
 		db.Close()

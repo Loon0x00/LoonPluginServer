@@ -2,13 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -63,7 +64,7 @@ type proofRequest struct {
 	Proof     string `json:"proof"`
 }
 
-// ServeHTTP 识别原始插件 URL 和授权接口。只有同一个插件 URL 的授权 POST 返回文件。
+// ServeHTTP 分发后台、公开列表和下载授权请求。只有原插件 URL 的授权 POST 返回文件。
 func (s *pluginServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -76,6 +77,8 @@ func (s *pluginServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case pluginCatalogPath:
+		s.servePluginCatalog(w, r)
 	case registrationChallengePath:
 		if requirePOST(w, r) {
 			s.issueChallenge(w, r, registerAction, registerTTL)
@@ -227,7 +230,7 @@ func (s *pluginServer) register(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = s.store.register(r.Context(), challenge, appID, publicKey)
 	} else {
-		log.Printf("App Attest registration rejected: %v", err)
+		slog.Debug("App Attest registration rejected", "error", err)
 	}
 	if err != nil {
 		handleAuthError(w, err)
@@ -310,7 +313,18 @@ func (s *pluginServer) sendDownload(w http.ResponseWriter, r *http.Request, send
 		internalError(w, err)
 		return nil
 	}
-	return send(prefix, ciphertext)
+	if err := send(prefix, ciphertext); err != nil {
+		return err
+	}
+	if !challenge.NotModified {
+		// 内容已发出，统计使用独立超时，不因客户端此时断连而取消写入。
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+		defer cancel()
+		if err := s.store.recordDownload(ctx, time.Now()); err != nil {
+			slog.Warn("record plugin download", "error", err)
+		}
+	}
+	return nil
 }
 
 // pluginPayloadFormat 区分原始插件文本和以 plugin.lpx 为入口的 ZIP 数据。
@@ -330,14 +344,14 @@ func (s *pluginServer) readProof(w http.ResponseWriter, r *http.Request, action 
 	var zero [32]byte
 	if !readJSON(w, r, &request, int64(wireEncoding.EncodedLen(max)+4608)) {
 		if action == registerAction {
-			log.Print("App Attest registration rejected: request_json")
+			slog.Debug("App Attest registration rejected", "reason", "request_json")
 		}
 		return challengeData{}, zero, nil, false
 	}
 	challenge, digest, err := verifyChallenge(request.Challenge, s.origin, action, s.secret, time.Now())
 	if err != nil {
 		if action == registerAction {
-			log.Print("App Attest registration rejected: invalid_or_expired_challenge")
+			slog.Debug("App Attest registration rejected", "reason", "invalid_or_expired_challenge")
 		}
 		handleAuthError(w, err)
 		return challengeData{}, zero, nil, false
@@ -345,7 +359,7 @@ func (s *pluginServer) readProof(w http.ResponseWriter, r *http.Request, action 
 	proof, err := wireEncoding.DecodeString(request.Proof)
 	if err != nil || len(proof) == 0 || len(proof) > max || wireEncoding.EncodeToString(proof) != request.Proof {
 		if action == registerAction {
-			log.Print("App Attest registration rejected: invalid_proof_encoding")
+			slog.Debug("App Attest registration rejected", "reason", "invalid_proof_encoding")
 		}
 		writeError(w, http.StatusBadRequest, "invalid_proof_encoding")
 		return challengeData{}, zero, nil, false
@@ -463,7 +477,7 @@ func writeError(w http.ResponseWriter, status int, code string) {
 
 // internalError 写入诊断日志，同时仅向客户端报告服务暂不可用。
 func internalError(w http.ResponseWriter, err error) {
-	log.Printf("plugin server: %v", err)
+	slog.Error("plugin server", "error", err)
 	writeError(w, http.StatusServiceUnavailable, "server_unavailable")
 }
 

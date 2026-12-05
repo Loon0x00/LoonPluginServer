@@ -35,6 +35,15 @@ done
 shift "$((OPTIND - 1))"
 
 command -v go >/dev/null 2>&1 || fail '请先安装 Go 1.23 或以上版本。'
+version=${LOON_PLUGIN_SERVER_VERSION:-}
+if [ -z "$version" ]; then
+  version=$(git -C "$script_dir" describe --tags --match 'v[0-9]*' --dirty 2>/dev/null) || version=dev
+fi
+case "$version" in
+  *[!A-Za-z0-9._+-]*) fail "无效的构建版本号：$version" ;;
+esac
+version_flags="-X main.buildVersion=$version"
+
 host_os=$(go env GOHOSTOS)
 if [ "$#" -eq 0 ]; then
   case "$host_os" in
@@ -84,11 +93,11 @@ for target do
     esac
     GOOS="$target_os" GOARCH="$target_arch" CC="zig cc -target $zig_target" \
       go build -mod=readonly -trimpath -buildvcs=false \
-        -ldflags '-linkmode external -extldflags -static' -o "$staging_dir/$binary" .
+        -ldflags "$version_flags -linkmode external -extldflags -static" -o "$staging_dir/$binary" .
   else
     GOOS="$target_os" GOARCH="$target_arch" CC=/usr/bin/clang SDKROOT="$macos_sdk" \
       MACOSX_DEPLOYMENT_TARGET=11.0 \
-      go build -mod=readonly -trimpath -buildvcs=false -o "$staging_dir/$binary" .
+      go build -mod=readonly -trimpath -buildvcs=false -ldflags "$version_flags" -o "$staging_dir/$binary" .
   fi
 done
 

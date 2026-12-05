@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统计 · LoonPluginServer {{.Version}}</title>
+  <link rel="stylesheet" href="/admin/style.css">
+</head>
+<body>
+  {{template "admin-topbar" .}}
+  <main class="workspace">
+    <h1>统计</h1>
+    <nav class="stats-periods" aria-label="统计周期">
+      <a href="/admin/stats?period=day" {{if eq .Period "day"}}aria-current="page"{{end}}>按日</a>
+      <a href="/admin/stats?period=week" {{if eq .Period "week"}}aria-current="page"{{end}}>按周</a>
+      <a href="/admin/stats?period=month" {{if eq .Period "month"}}aria-current="page"{{end}}>按月</a>
+      <a href="/admin/stats?period=year" {{if eq .Period "year"}}aria-current="page"{{end}}>按年</a>
+    </nav>
+    {{if .Error}}
+    <p class="notice error" role="alert">{{.Error}}</p>
+    {{else}}
+    <dl class="stats-summary">
+      <div class="panel"><dt>{{.CurrentLabel}}下载量</dt><dd>{{.Report.Current.Downloads}}</dd></div>
+      <div class="panel"><dt>{{.CurrentLabel}}新增用户</dt><dd>{{.Report.Current.NewUsers}}</dd></div>
+      <div class="panel"><dt>总用户</dt><dd>{{.Report.TotalUsers}}</dd></div>
+    </dl>
+    <div class="panel stats-table">
+      <table>
+        <thead>
+          <tr><th scope="col">日期</th><th scope="col">下载量</th><th scope="col">新增用户</th></tr>
+        </thead>
+        <tbody>
+          {{range .Report.Rows}}
+          <tr><th scope="row">{{.Label}}</th><td>{{.Downloads}}</td><td>{{.NewUsers}}</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint stats-note">日期按 UTC 统计，周一为一周的开始。用户按 App Attest 注册记录统计。下载量从启用统计功能后开始累计。</p>
+    {{end}}
+  </main>
+</body>
+</html>
