@@ -133,9 +133,13 @@ func (v *appAttestVerifier) assert(proof []byte, key verifiedKey, clientHash [32
 	if x == nil {
 		return 0, errInvalidProof
 	}
-	digest := proofHash(object.AuthData, clientHash)
+	nonce := proofHash(object.AuthData, clientHash)
 	publicKey := &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}
-	if !verifyAppAttestAssertion(publicKey, digest, object.Signature) {
+	// 真机对 nonce 使用 ECDSA/SHA-256 签名。Go 的 VerifyASN1 接收签名摘要。
+	digest := sha256.Sum256(nonce[:])
+	// 保留对直接以 nonce 作为摘要的既有签名格式的支持。
+	if !ecdsa.VerifyASN1(publicKey, digest[:], object.Signature) &&
+		!ecdsa.VerifyASN1(publicKey, nonce[:], object.Signature) {
 		return 0, errInvalidProof
 	}
 	return auth.counter, nil
@@ -152,8 +156,9 @@ func (v *appAttestVerifier) parseAuthData(data []byte, attestation bool) (authen
 	if appID == "" {
 		return authenticatorData{}, invalidProofAt("app_id_not_allowed")
 	}
-	if !attestation && !allowsAppAttestAssertionFlags(flags) {
-		return authenticatorData{}, errInvalidProof
+	// 真机 assertion 可以同时设置 0x40 和 0x80，固定头后是 CBOR 扩展。
+	if !attestation && flags&0xc0 == 0x40 {
+		return authenticatorData{}, invalidProofAt("assertion_flags")
 	}
 	auth := authenticatorData{appID: appID, counter: binary.BigEndian.Uint32(data[33:37])}
 	rest := data[37:]
