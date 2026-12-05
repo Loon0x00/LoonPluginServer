@@ -44,7 +44,7 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/$zig_build" >> "$GITHUB_PATH"
 
       - name: Build binaries
-        run: ./build.sh
+        run: ./build.sh "${{ matrix.platform }}/amd64" "${{ matrix.platform }}/arm64"
 
       - uses: actions/upload-artifact@v7
         with:
