@@ -1,0 +1,9 @@
+#!name=Loon Pages Bundle Test
+#!desc=验证包内相对路径引用的 JS 能在 Loon 中运行。
+#!author=Loon
+
+[Host]
+pages-bundle-test.invalid = 192.0.2.1
+
+[Script]
+http-request ^http:\/\/pages-bundle-test\.invalid\/verify$ script-path=resources/helper.js, requires-body=false, tag=Pages Bundle Test

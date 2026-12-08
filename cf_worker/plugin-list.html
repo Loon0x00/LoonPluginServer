@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loon 插件列表</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.6 system-ui, sans-serif;
+      color: #152220;
+      background: #f5f7f6;
+    }
+    body { margin: 0; }
+    main { max-width: 42rem; margin: 0 auto; padding: clamp(2rem, 8vw, 5rem) 1rem; }
+    h1 { margin: 0 0 1.4rem; font-size: clamp(1.85rem, 5vw, 2.65rem); line-height: 1.2; }
+    ul { display: grid; gap: .8rem; list-style: none; margin: 0; padding: 0; }
+    li { background: white; border: 1px solid #d9e2de; border-radius: 1rem; padding: clamp(1rem, 4vw, 1.6rem); }
+    h2 { margin: 0; font-size: 1.2rem; line-height: 1.4; }
+    p { margin: .5rem 0 1rem; color: #4b605a; }
+    h2, p { overflow-wrap: anywhere; }
+    .author { font-size: .875rem; }
+    .download { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+    input, button { border-radius: .5rem; padding: .65rem .8rem; box-sizing: border-box; font: inherit; }
+    input { width: 0; flex: 1 1 15rem; min-width: 0; border: 1px solid #cbd8d2; background: #f7faf9; color: #29463e; font-size: .9rem; }
+    button { border: 1px solid #12594a; background: #12594a; color: white; cursor: pointer; font-weight: 650; white-space: nowrap; }
+    button:hover { background: #0c483c; }
+    :focus-visible { outline: 2px solid #126d5c; outline-offset: 3px; }
+    .copy-status { margin: .55rem 0 0; font-size: .875rem; }
+    .copy-status:empty { margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Loon 插件列表</h1>
+    <ul>
+      <!-- PLUGINS -->
+    </ul>
+  </main>
+  <script>
+    for (const button of document.querySelectorAll(".download button")) {
+      const plugin = button.closest("li");
+      const downloadURL = plugin.querySelector("input");
+      const copyStatus = plugin.querySelector("[role=status]");
+      button.addEventListener("click", async () => {
+        copyStatus.textContent = "";
+        try {
+          await navigator.clipboard.writeText(downloadURL.value);
+          copyStatus.textContent = "已复制，打开 Loon 粘贴链接。";
+        } catch {
+          downloadURL.focus();
+          downloadURL.select();
+          copyStatus.textContent = "链接已选中，请手动复制。";
+        }
+      });
+    }
+  </script>
+</body>
+</html>

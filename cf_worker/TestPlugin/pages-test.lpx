@@ -1,0 +1,6 @@
+#!name=Loon Pages Download Test
+#!desc=验证单文件插件的下载、解析和域名规则。
+#!author=Loon
+
+[Rule]
+DOMAIN,pages-plugin-test.invalid,REJECT

@@ -1,0 +1,14 @@
+{
+  "name": "loon-plugin-server-pages",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@hpke/core": "1.7.5",
+    "@noble/curves": "2.0.1",
+    "cborg": "4.2.13",
+    "pkijs": "3.4.2"
+  },
+  "devDependencies": { "esbuild": "0.27.3", "wrangler": "4.171.1" }
+}
