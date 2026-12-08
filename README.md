@@ -2,6 +2,10 @@
 
 在自己的 VPS 上发布 Loon 插件。管理后台支持提交插件文本和上传包含资源的插件文件夹，发布后可以直接复制 `.lpx` 链接。下载使用 Apple App Attest 验证和独立加密，数据保存在本地 SQLite。
 
+## Cloudflare 部署
+
+也可以使用 Cloudflare Pages 和 D1 部署，从私有 GitHub 仓库自动发布插件。[Cloudflare 配置与部署指南](cf_worker/README.md)
+
 ## VPS 一键部署
 
 在使用 systemd 的 Linux VPS 上执行以下命令。
