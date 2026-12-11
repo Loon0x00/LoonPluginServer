@@ -156,8 +156,8 @@ func (v *appAttestVerifier) parseAuthData(data []byte, attestation bool) (authen
 	if appID == "" {
 		return authenticatorData{}, invalidProofAt("app_id_not_allowed")
 	}
-	// 真机 assertion 可以同时设置 0x40 和 0x80，固定头后是 CBOR 扩展。
-	if !attestation && flags&0xc0 == 0x40 {
+	// Apple TV 的固定长度断言只带 37 字节认证头，标志为 0x40。
+	if !attestation && flags&0xc0 == 0x40 && (flags != 0x40 || len(data) != 37) {
 		return authenticatorData{}, invalidProofAt("assertion_flags")
 	}
 	auth := authenticatorData{appID: appID, counter: binary.BigEndian.Uint32(data[33:37])}

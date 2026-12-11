@@ -82,7 +82,8 @@ async function parseAuthenticator(bytes, expectedBuild, attestation) {
     auth.publicKey = concatBytes(new Uint8Array([4]), x, y);
     extensions = remainder;
   } else {
-    requireValid((flags & 0xc0) !== 0x40, "assertion_flags");
+    // Apple TV 的固定长度断言只带 37 字节认证头，标志为 0x40。
+    requireValid((flags & 0xc0) !== 0x40 || (flags === 0x40 && bytes.length === 37), "assertion_flags");
   }
   if (extensions.length || (flags & 0x80)) checkExtensions(extensions, expectedBuild);
   return auth;
