@@ -4,6 +4,8 @@
 
 部署使用 Cloudflare Pages 的 Git 集成。将源码和插件放在私有 GitHub 仓库，Pages 会在推送到生产分支时自动构建和发布。
 
+同一个项目也可以公开提供规则、脚本、图标和配置。文件位置和下载地址见[第 9 节](#9-发布公开资源)。
+
 ## 1. 准备源码和工具
 
 1. 注册并登录 [Cloudflare 控制台](https://dash.cloudflare.com/)，确认使用准备部署的账户。
@@ -93,7 +95,7 @@ node -p "require('node:crypto').randomBytes(32).toString('base64')"
 4. 打开 **Settings → Runtime（运行时）→ Fail open / closed**。在提供该选项的套餐上，设为 **Fail closed**。Functions 免费请求额度耗尽时，Pages 会返回错误页，内部插件文件仍受访问限制。
 5. 如果新项目暂未显示 Runtime 设置，等第 3 节的首次构建成功后返回 Settings 检查。通过第 6 节的访问测试后，再推送你自己的插件。
 
-部署包中的 [`_routes.json`](./_routes.json) 用 `/*` 将所有路径交给 Worker，包括内部的 `/_files/`。部署时保留这份路由配置。[Pages Secrets 设置](https://developers.cloudflare.com/pages/functions/bindings/#secrets) · [Fail closed 设置](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)
+部署包中的 [`_routes.json`](./_routes.json) 只将 `/rules/*`、`/scripts/*`、`/icons/*` 和 `/configs/*` 交给 Pages 直接提供。其余路径由 Worker 处理。请保留这份路由配置，确保 Worker 能拦截对内部插件文件 `/_files/*` 的直接访问。[Pages Secrets 设置](https://developers.cloudflare.com/pages/functions/bindings/#secrets) · [Fail closed 设置](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)
 
 ## 6. 首次部署与实测
 
@@ -169,7 +171,24 @@ plugins/
 
 入口为 UTF-8 文本，最多 1 MiB。一个文件组最多 256 个文件、解压后最多 32 MiB，打包后每个 Pages 文件最多 25 MiB。资源路径应与入口中的相对引用一致，路径区分大小写。[Cloudflare Pages 文件大小上限](https://developers.cloudflare.com/pages/platform/limits/#file-size)
 
-## 9. 常见问题
+## 9. 发布公开资源
+
+在 `cf_worker/` 下，将公开资源放在与 `plugins/` 同级的四个目录中。只需创建用到的目录，可以按需添加子目录。部署后，Pages 直接提供这些文件，下载请求不经过 Worker，无需 Loon 授权。
+
+| 用途 | 仓库中的文件 | 下载路径 |
+| --- | --- | --- |
+| 规则 | `cf_worker/rules/Google.list` | `/rules/Google.list` |
+| 脚本 | `cf_worker/scripts/test.js` | `/scripts/test.js` |
+| 图标 | `cf_worker/icons/apps/loon.png` | `/icons/apps/loon.png` |
+| 配置 | `cf_worker/configs/default.conf` | `/configs/default.conf` |
+
+例如，将 `scripts/test.js` 推送到生产分支后，等 Pages 部署成功，在浏览器打开 `https://plugins.example.com/scripts/test.js` 即可查看脚本。请将示例域名换成自己的 Pages 域名。构建会跳过以点开头的文件和目录，公开目录及其内容不支持符号链接。
+
+**私有仓库中的公开资源也能被任何人下载。** 请勿将密钥、私人订阅链接或需要授权的插件放进这四个目录。需要随插件保护的脚本应放在插件文件夹内，例如第 8 节的 `plugins/media-tools/resources/helper.js`，在 `plugin.lpx` 中用 `script-path=resources/helper.js` 引用。
+
+**迁移旧地址时**，将 `cf_worker/public/rules/Google.list` 移到 `cf_worker/rules/Google.list`，同时把订阅地址从 `/public/rules/Google.list` 改为 `/rules/Google.list`。其他三类资源也按此方式移除 `public/` 前缀。旧地址返回 `404`，不会自动跳转。插件下载地址保持不变，无需更新 iOS 客户端。
+
+## 10. 常见问题
 
 | 现象 | 检查方法 |
 | --- | --- |
